@@ -154,6 +154,8 @@ class Save implements ConsoleClass implements ISerializable
         controlsScheme: FunkinHitboxControlSchemes.Arrows,
         autoPause: true,
         vsyncMode: 'Off',
+        shaders: true,
+        lowQuality: false,
         nvReflex: 'Off',
         renderer: 'Auto',
         strumlineBackgroundOpacity: 0,
