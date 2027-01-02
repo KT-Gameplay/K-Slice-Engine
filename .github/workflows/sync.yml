@@ -1,12 +1,12 @@
-name: Force Update Submodule
+name: Update Submodule
 
 on:
   workflow_dispatch:
     inputs:
-      branch:
-        description: Branch to update
+      commit_hash:
+        description: "Enter the submodule commit hash"
         required: true
-        default: test
+        type: string
 
 permissions:
   contents: write
@@ -16,32 +16,31 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout target branch
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.branch }}
+          submodules: recursive
           fetch-depth: 0
 
-      - name: Read new submodule URL
-        id: submodule
+      - name: Update submodule commit
         run: |
-          URL=$(git config -f .gitmodules submodule.assets.url)
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          cd assets
 
-      - name: Clone new submodule
-        run: |
-          rm -rf assets
-          git clone "${{ steps.submodule.outputs.url }}" assets
+          git fetch origin
+          git checkout "${{ inputs.commit_hash }}"
 
-      - name: Configure Git identity
+          cd ..
+
+      - name: Commit submodule reference
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Update submodule reference
-        run: |
-          git add .gitmodules assets
-          git diff --cached --quiet || git commit -m "Update assets submodule reference"
+          git add assets
 
-      - name: Push target branch
-        run: git push origin HEAD:${{ inputs.branch }}
+          if ! git diff --cached --quiet; then
+            git commit -m "Update assets submodule commit"
+            git push
+          else
+            echo "Submodule already points to this commit."
+          fi
