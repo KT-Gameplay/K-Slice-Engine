@@ -24,7 +24,7 @@ jobs:
 
       - name: Update submodule commit
         run: |
-          cd assets
+          cd art
 
           git fetch origin
           git checkout "${{ inputs.commit_hash }}"
@@ -36,10 +36,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add assets
+          git add art
 
           if ! git diff --cached --quiet; then
-            git commit -m "Update assets submodule commit"
+            git commit -m "Update art subfolder"
             git push
           else
             echo "Submodule already points to this commit."
