@@ -322,6 +322,16 @@ class PlayState extends MusicBeatSubState
   public var currentCameraZoom:Float = FlxCamera.defaultZoom;
 
   /**
+   * The lerp ratio for classic eased zoom
+   */
+  public var cameraZoomLerp:Float = 0.0;
+
+  /**
+   * The target zoom the camera should lerp to.
+   */
+  public var targetCameraZoom:Float = 0.0;
+
+  /**
    * Multiplier for currentCameraZoom for camera bops.
    * Lerped back to 1.0x every frame.
    */
@@ -373,6 +383,30 @@ class PlayState extends MusicBeatSubState
    * @default Zero beats (on-beat).
    */
   public var cameraZoomRateOffset:Float = Constants.DEFAULT_ZOOM_OFFSET;
+
+  /**
+   * The lerp ratio for camera bops.
+   * @default `95.0%`
+   */
+  public var decayRate:Float = Constants.DEFAULT_DECAY_RATE;
+
+  /**
+   * The speed multiplier for camera lerp.
+   */
+  public var cameraLerpSpeed(get, set):Float;
+
+  function get_cameraLerpSpeed():Float
+  {
+	return cameraLerpSpeed;	
+  } 
+
+  function set_cameraLerpSpeed(value:Float):Float
+  {
+	FlxG.camera.followLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE * value;
+	  
+	return value;	
+  } 
+	
 
   #if MOD_COMPAT
   /**
@@ -1362,6 +1396,8 @@ class PlayState extends MusicBeatSubState
     updateHealthBar();
     updateScoreText();
 
+	updateZoomLerp(elapsed);
+
     // Handle restarting the song when needed (player death or pressing Retry)
     if (needsReset)
     {
@@ -1562,8 +1598,7 @@ class PlayState extends MusicBeatSubState
     if (health > Constants.HEALTH_MAX) health = Constants.HEALTH_MAX;
     if (health < Constants.HEALTH_MIN) health = Constants.HEALTH_MIN;
 
-    var decayRate:Float = 0.95;
-    var dt:Float = elapsed * 60; //
+    var dt:Float = elapsed * 60;
 
     var isTransitionOverlay:Bool = subState is FlxTransition;
     if (subState == null || isTransitionOverlay)
@@ -1647,9 +1682,6 @@ class PlayState extends MusicBeatSubState
         persistentDraw = false;
         #end
 
-        #if FEATURE_MOBILE_ADVERTISEMENTS
-        if (AdMobUtil.PLAYING_COUNTER < AdMobUtil.MAX_BEFORE_AD) AdMobUtil.PLAYING_COUNTER++;
-        #end
 
         var deathPreTransitionDelay = currentStage?.getBoyfriend()?.getDeathPreTransitionDelay() ?? 0.0;
         if (deathPreTransitionDelay > 0)
@@ -2045,7 +2077,7 @@ class PlayState extends MusicBeatSubState
       if (iconP2 != null && iconP2.bopTween != null) iconP2.bopTween.active = true;
 
       // Resume camera follow
-      FlxG.camera.followLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE;
+      FlxG.camera.followLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE * cameraLerpSpeed;
 
       // Re-sync vocals.
       if (FlxG.sound.music != null && currentSong.songState.is(SongState.Playing) && !gameplayState.isCutscene()) resyncVocals();
@@ -2450,6 +2482,25 @@ class PlayState extends MusicBeatSubState
 
     // Reset bop multiplier.
     cameraBopMultiplier = 1.0;
+
+	targetCameraZoom = 0.0;
+    cameraZoomLerp = 0.0;
+  }
+
+  public function updateZoomLerp(elapsed:Float)
+  {
+    // Do not lerp if the target zoom is impossible for a camera to have or the lerp is 0.
+    if (targetCameraZoom <= 0 || cameraZoomLerp == 0) return;
+
+    if (cameraZoomLerp >= 1)
+    {
+      currentCameraZoom = targetCameraZoom;
+      return;
+    }
+
+    final adjustedLerp:Float = 1.0 - Math.pow(1.0 - cameraZoomLerp, elapsed * 60);
+
+    currentCameraZoom = FlxMath.lerp(currentCameraZoom, targetCameraZoom, adjustedLerp);
   }
 
   /**
@@ -3979,10 +4030,6 @@ class PlayState extends MusicBeatSubState
     }
     #end
 
-    #if FEATURE_MOBILE_ADVERTISEMENTS
-    if (AdMobUtil.PLAYING_COUNTER < AdMobUtil.MAX_BEFORE_AD) AdMobUtil.PLAYING_COUNTER++;
-    #end
-
     if (PlayStatePlaylist.isStoryMode)
     {
       isNewHighscore = false;
@@ -4475,6 +4522,8 @@ class PlayState extends MusicBeatSubState
     // Cancel the current tween if it's active.
     cancelCameraZoomTween();
 
+	cameraZoomLerp = 0.0;
+
     // Direct mode: Set zoom directly.
     // Stage mode: Set zoom as a multiplier of the current stage's default zoom.
     var targetZoom = zoom * (direct ? FlxCamera.defaultZoom : stageZoom);
@@ -4508,6 +4557,14 @@ class PlayState extends MusicBeatSubState
     {
       cameraZoomTween.cancel();
     }
+  }
+
+  public function lerpCameraZoom(zoom:Float = 1, direct:Bool = false)
+  {
+    var targetZoom:Float = zoom * (direct ? FlxCamera.defaultZoom : stageZoom);
+
+    cameraZoomLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE;
+    targetCameraZoom = targetZoom;
   }
 
   /**

@@ -466,6 +466,10 @@ class VirtualCameraRectangle extends FlxSpriteGroup
     // If it's a string, check the value.
     switch (ease)
     {
+      case 'CLASSIC':
+        var targetZoom:Float = zoom;
+        if (!isDirectMode) targetZoom *= stageZoom;
+        startClassicZoom(targetZoom);
       case 'INSTANT':
         cancelCameraZoomTween();
         var targetZoom:Float = zoom;

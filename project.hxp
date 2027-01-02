@@ -45,6 +45,11 @@ class Project extends HXProject
   static final SCRIPT_VERSION_MIN:String = "0.9.0";
 
   /**
+   * The K-Slice Version.
+   */
+  static final KSLICE_VERSION:String = "0.0.1";
+
+  /**
    * The build's number and version code.
    * Used when publishing the game to mobile app stores. Should increment with each patch.
    */
@@ -53,12 +58,12 @@ class Project extends HXProject
   /**
    * The game's name. Used as the default window title.
    */
-  static final TITLE:String = "Friday Night Funkin'";
+  static final TITLE:String = "Friday Night Funkin' K-Slice";
 
   /**
    * The game's name on mobile. Used as the title for the game on the home screen.
    */
-  static final TITLE_MOBILE:String = "FNF";
+  static final TITLE_MOBILE:String = "K-Slice";
 
   /**
    * A package name used for identifying the app on various app stores.
@@ -69,7 +74,7 @@ class Project extends HXProject
    * The name of the generated executable file.
    * For example, `"Funkin"` will create a file called `Funkin.exe`.
    */
-  static final EXECUTABLE_NAME:String = "Funkin";
+  static final EXECUTABLE_NAME:String = "K-Slice";
 
   /**
    * The relative location of the source code.

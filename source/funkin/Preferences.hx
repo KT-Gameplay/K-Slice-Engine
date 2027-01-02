@@ -405,6 +405,36 @@ class Preferences
     #end
   }
 
+  public static var shaders(get, set):Bool;
+
+  static function get_shaders():Bool
+  {
+    return Save?.instance?.options?.shaders ?? true;
+  }
+
+  static function set_shaders(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.shaders = value;
+    Save.system.flush();
+    return value;
+  }
+
+  public static var lowQuality(get, set):Bool;
+
+  static function get_lowQuality():Bool
+  {
+    return Save?.instance?.options?.lowQuality ?? false;
+  }
+
+  static function set_lowQuality(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.lowQuality = value;
+    Save.system.flush();
+    return value;
+  }
+
   /**
    * The NVIDIA Reflex Low Latency mode used on supported hardware.
    * @default `OFF`

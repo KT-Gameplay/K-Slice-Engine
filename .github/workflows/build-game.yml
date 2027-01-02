@@ -1,0 +1,399 @@
+name: Build Game
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Enter a branch name to build"
+        required: true
+        default: "main"
+        type: string
+
+      submodule_repo:
+        description: "Assets repository (Leave blank to use default)"
+        required: false
+        default: ""
+        type: string
+
+      submodule_commit:
+        description: "Assets commit SHA"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+
+  # ==========================================
+  # WINDOWS
+  # ==========================================
+
+  build-windows:
+    name: Build Windows
+    runs-on: windows-latest
+    continue-on-error: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          ref: ${{ inputs.branch || github.ref }}
+
+      - name: Select assets commit
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.submodule_repo != '' && inputs.submodule_commit != '' }}
+        shell: pwsh
+        env:
+          SUBMODULE_REPO: ${{ inputs.submodule_repo }}
+          SUBMODULE_COMMIT: ${{ inputs.submodule_commit }}
+        run: |
+          $repo = $env:SUBMODULE_REPO
+          $commit = $env:SUBMODULE_COMMIT
+
+          if ($repo -notmatch '^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$') {
+            throw "Invalid repository format."
+          }
+
+          if ($commit -notmatch '^[a-fA-F0-9]{40}$') {
+            throw "Invalid commit SHA."
+          }
+
+          Push-Location assets
+          try {
+            git fetch --no-tags "https://github.com/$repo.git" $commit
+            if ($LASTEXITCODE -ne 0) { throw "Fetch failed." }
+
+            git checkout --detach FETCH_HEAD
+            if ($LASTEXITCODE -ne 0) { throw "Checkout failed." }
+
+            git submodule update --init --recursive
+            if ($LASTEXITCODE -ne 0) { throw "Submodule update failed." }
+          }
+          finally {
+            Pop-Location
+          }
+
+      - name: Setup Haxe
+        uses: krdlab/setup-haxe@v2
+        with:
+          haxe-version: 4.3.7
+
+      - name: Install HMM
+        shell: pwsh
+        run: |
+          haxelib --global install hmm
+          haxelib --global run hmm setup
+
+      - name: Install Haxelibs
+        run: hmm install
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build hxcpp
+        shell: pwsh
+        run: |
+          Push-Location .haxelib/hxcpp/git/tools/hxcpp
+          try {
+            haxe compile.hxml
+          }
+          finally {
+            Pop-Location
+          }
+
+      - name: Rebuild Lime
+        run: haxelib run lime rebuild windows
+
+      - name: Build Windows
+        run: haxelib run lime build windows -DGITHUB_BUILD
+
+      - name: Upload Windows Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: funkin-windows-64bit
+          path: export/release/windows/bin/
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 14
+
+
+  # ==========================================
+  # ANDROID
+  # ==========================================
+
+  build-android:
+    name: Build Android
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          ref: ${{ inputs.branch || github.ref }}
+
+      - name: Select assets commit
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.submodule_repo != '' && inputs.submodule_commit != '' }}
+        shell: bash
+        env:
+          SUBMODULE_REPO: ${{ inputs.submodule_repo }}
+          SUBMODULE_COMMIT: ${{ inputs.submodule_commit }}
+        run: |
+          [[ "$SUBMODULE_REPO" =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]] || exit 1
+          [[ "$SUBMODULE_COMMIT" =~ ^[a-fA-F0-9]{40}$ ]] || exit 1
+
+          cd assets
+          git fetch --no-tags "https://github.com/$SUBMODULE_REPO.git" "$SUBMODULE_COMMIT"
+          git checkout --detach FETCH_HEAD
+          git submodule update --init --recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Haxe
+        uses: krdlab/setup-haxe@v2
+        with:
+          haxe-version: 4.3.7
+
+      - name: Install HMM
+        run: |
+          haxelib --global install hmm
+          haxelib --global run hmm setup
+
+      - name: Install Haxelibs
+        run: hmm install
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android components
+        run: |
+          yes | sdkmanager --licenses || true
+
+          sdkmanager --install \
+            "build-tools;35.0.0" \
+            "ndk;29.0.13113456" \
+            "platforms;android-29" \
+            "platforms;android-35"
+
+      - name: Configure Android
+        shell: bash
+        run: |
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.13113456" >> $GITHUB_ENV
+          echo "JAVA_HOME=$JAVA_HOME" >> $GITHUB_ENV
+
+          haxelib run lime config ANDROID_SDK "$ANDROID_HOME"
+          haxelib run lime config ANDROID_NDK_ROOT "$ANDROID_HOME/ndk/29.0.13113456"
+          haxelib run lime config JAVA_HOME "$JAVA_HOME"
+          haxelib run lime config ANDROID_SETUP true
+
+      - name: Build hxcpp
+        run: |
+          cd .haxelib/hxcpp/git/tools/hxcpp
+          haxe compile.hxml
+
+      - name: Rebuild Lime
+        run: haxelib run lime rebuild android
+
+      - name: Build Android
+        run: haxelib run lime build android -DGITHUB_BUILD
+
+      - name: Collect APK
+        shell: bash
+        run: |
+          mkdir -p artifacts/android
+
+          find export -type f -iname '*.apk' \
+            -exec cp {} artifacts/android/ \;
+
+          if [ -z "$(find artifacts/android -type f -print -quit)" ]; then
+            echo "No APK generated."
+            exit 1
+          fi
+
+      - name: Upload Android Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: funkin-android
+          path: artifacts/android/
+          if-no-files-found: error
+          retention-days: 14
+
+
+  # ==========================================
+  # MACOS UNIVERSAL
+  # ==========================================
+
+  build-macos:
+    name: Build macOS Universal
+    runs-on: macos-latest
+    continue-on-error: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          ref: ${{ inputs.branch || github.ref }}
+
+      - name: Select assets commit
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.submodule_repo != '' && inputs.submodule_commit != '' }}
+        shell: bash
+        env:
+          SUBMODULE_REPO: ${{ inputs.submodule_repo }}
+          SUBMODULE_COMMIT: ${{ inputs.submodule_commit }}
+        run: |
+          [[ "$SUBMODULE_REPO" =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]] || exit 1
+          [[ "$SUBMODULE_COMMIT" =~ ^[a-fA-F0-9]{40}$ ]] || exit 1
+
+          cd assets
+          git fetch --no-tags "https://github.com/$SUBMODULE_REPO.git" "$SUBMODULE_COMMIT"
+          git checkout --detach FETCH_HEAD
+          git submodule update --init --recursive
+
+      - name: Setup Haxe
+        uses: krdlab/setup-haxe@v2
+        with:
+          haxe-version: 4.3.7
+
+      - name: Install HMM
+        run: |
+          haxelib --global install hmm
+          haxelib --global run hmm setup
+
+      - name: Install Haxelibs
+        run: hmm install
+
+      - name: Build hxcpp
+        run: |
+          cd .haxelib/hxcpp/git/tools/hxcpp
+          haxe compile.hxml
+
+      - name: Build macOS Universal
+        shell: bash
+        run: |
+          if [ ! -f art/macos-universal.sh ]; then
+            echo "Universal build script not found."
+            exit 1
+          fi
+
+          chmod +x art/macos-universal.sh
+          ./art/macos-universal.sh
+
+      - name: Package macOS Build
+        shell: bash
+        run: |
+          mkdir -p artifacts/macos
+
+          APP_PATH=$(find export -type d -name '*.app' -print -quit)
+
+          if [ -z "$APP_PATH" ]; then
+            echo "No macOS app bundle generated."
+            exit 1
+          fi
+
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$APP_PATH" \
+            artifacts/macos/Funkin-macos-universal.zip
+
+      - name: Upload macOS Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: funkin-macos-universal
+          path: artifacts/macos/
+          if-no-files-found: error
+          retention-days: 14
+
+
+  # ==========================================
+  # IOS SIMULATOR
+  # ==========================================
+
+  build-ios:
+    name: Build iOS Simulator
+    runs-on: macos-latest
+    continue-on-error: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          ref: ${{ inputs.branch || github.ref }}
+
+      - name: Select assets commit
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.submodule_repo != '' && inputs.submodule_commit != '' }}
+        shell: bash
+        env:
+          SUBMODULE_REPO: ${{ inputs.submodule_repo }}
+          SUBMODULE_COMMIT: ${{ inputs.submodule_commit }}
+        run: |
+          [[ "$SUBMODULE_REPO" =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]] || exit 1
+          [[ "$SUBMODULE_COMMIT" =~ ^[a-fA-F0-9]{40}$ ]] || exit 1
+
+          cd assets
+          git fetch --no-tags "https://github.com/$SUBMODULE_REPO.git" "$SUBMODULE_COMMIT"
+          git checkout --detach FETCH_HEAD
+          git submodule update --init --recursive
+
+      - name: Setup Haxe
+        uses: krdlab/setup-haxe@v2
+        with:
+          haxe-version: 4.3.7
+
+      - name: Install HMM
+        run: |
+          haxelib --global install hmm
+          haxelib --global run hmm setup
+
+      - name: Install Haxelibs
+        run: hmm install
+
+      - name: Build hxcpp
+        run: |
+          cd .haxelib/hxcpp/git/tools/hxcpp
+          haxe compile.hxml
+
+      - name: Build iOS Simulator
+        run: haxelib run lime build ios -simulator -DGITHUB_BUILD
+
+      - name: Package iOS Simulator
+        shell: bash
+        run: |
+          mkdir -p artifacts/ios
+
+          APP_PATH=$(find export -type d -name '*.app' -print -quit)
+
+          if [ -z "$APP_PATH" ]; then
+            echo "No iOS simulator app generated."
+            exit 1
+          fi
+
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$APP_PATH" \
+            artifacts/ios/Funkin-ios-simulator.zip
+
+      - name: Upload iOS Simulator
+        uses: actions/upload-artifact@v4
+        with:
+          name: funkin-ios-simulator
+          path: artifacts/ios/
+          if-no-files-found: error
+          retention-days: 14

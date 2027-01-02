@@ -263,6 +263,24 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
         case WindowVSyncMode.ADAPTIVE:
           "Adaptive";
       });
+    createPrefItemCheckbox(
+      'Shaders',
+      'When disabled, disables shaders.',
+      function(value:Bool):Void
+      {
+        Preferences.shaders = value;
+      },
+      Preferences.shaders
+    );
+    createPrefItemCheckbox(
+      'Low Quality',
+      'When enabled, remove certain background items.',
+      function(value:Bool):Void
+      {
+        Preferences.lowQuality = value;
+      },
+      Preferences.lowQuality
+    );
     #if lime_bgfx
     if (WindowUtil.supportsReflex())
     {

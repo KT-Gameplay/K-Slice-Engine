@@ -62,6 +62,9 @@ class ZoomCameraSongEvent extends SongEvent
     // If it's a string, check the value.
     switch (ease)
     {
+      case 'CLASSIC':
+        PlayState.instance.cancelCameraZoomTween();
+        PlayState.instance.lerpCameraZoom(scaledZoom, isDirectMode);
       case 'INSTANT':
         PlayState.instance.tweenCameraZoom(scaledZoom, 0, isDirectMode);
       default:
@@ -128,6 +131,7 @@ class ZoomCameraSongEvent extends SongEvent
         keys: [
           'Linear' => 'linear',
           'Instant' => 'INSTANT',
+          'Classic' => 'CLASSIC',
           'Sine' => 'sine',
           'Quad' => 'quad',
           'Cube' => 'cube',
