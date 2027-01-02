@@ -33,6 +33,11 @@ jobs:
           rm -rf assets
           git clone "${{ steps.submodule.outputs.url }}" assets
 
+      - name: Configure Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
       - name: Update submodule reference
         run: |
           git add .gitmodules assets
