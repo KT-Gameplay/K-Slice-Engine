@@ -88,10 +88,13 @@ jobs:
         shell: pwsh
         run: |
           haxelib --global install hmm
-          haxelib --global run hmm setup
+          if ($LASTEXITCODE -ne 0) { throw "HMM installation failed." }
 
       - name: Install Haxelibs
-        run: hmm install
+        shell: pwsh
+        run: |
+          haxelib --global run hmm install
+          if ($LASTEXITCODE -ne 0) { throw "Haxelib installation failed." }
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
@@ -104,6 +107,7 @@ jobs:
           Push-Location .haxelib/hxcpp/git/tools/hxcpp
           try {
             haxe compile.hxml
+            if ($LASTEXITCODE -ne 0) { throw "hxcpp compilation failed." }
           }
           finally {
             Pop-Location
@@ -170,10 +174,9 @@ jobs:
       - name: Install HMM
         run: |
           haxelib --global install hmm
-          haxelib --global run hmm setup
 
       - name: Install Haxelibs
-        run: hmm install
+        run: haxelib --global run hmm install
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
@@ -272,10 +275,9 @@ jobs:
       - name: Install HMM
         run: |
           haxelib --global install hmm
-          haxelib --global run hmm setup
 
       - name: Install Haxelibs
-        run: hmm install
+        run: haxelib --global run hmm install
 
       - name: Build hxcpp
         run: |
@@ -357,10 +359,9 @@ jobs:
       - name: Install HMM
         run: |
           haxelib --global install hmm
-          haxelib --global run hmm setup
 
       - name: Install Haxelibs
-        run: hmm install
+        run: haxelib --global run hmm install
 
       - name: Build hxcpp
         run: |
