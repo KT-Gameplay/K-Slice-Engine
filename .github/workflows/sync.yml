@@ -17,19 +17,19 @@ jobs:
       - name: Checkout main repository
         uses: actions/checkout@v4
 
-      - name: Configure submodule URL
+      - name: Read new submodule URL
+        id: submodule
         run: |
-          git submodule sync --recursive
+          URL=$(git config -f .gitmodules submodule.assets.url)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
 
-      - name: Clone new submodule repository
+      - name: Clone new repository
         run: |
           rm -rf assets
-          git clone NEW_SUBMODULE_URL assets
+          git clone "${{ steps.submodule.outputs.url }}" assets
 
       - name: Update submodule reference
         run: |
           git add assets
           git commit -m "Update assets submodule reference" || true
-
-      - name: Push changes
-        run: git push
+          git push
