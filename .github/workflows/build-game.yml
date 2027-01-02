@@ -1,0 +1,179 @@
+name: Build Game
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Enter a branch name to build"
+        required: true
+        default: "main"
+        type: string
+
+      submodule_repo:
+        description: "Assets repository (owner/repository)"
+        required: false
+        default: ""
+        type: string
+
+      submodule_commit:
+        description: "Assets commit SHA"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows
+    runs-on: windows-latest
+
+    steps:
+      # Checkout repository and submodules
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          ref: ${{ inputs.branch || github.ref }}
+
+      # Override assets submodule only if both inputs are provided
+      - name: Select assets commit
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.submodule_repo != '' && inputs.submodule_commit != '' }}
+        shell: pwsh
+        env:
+          SUBMODULE_REPO: ${{ inputs.submodule_repo }}
+          SUBMODULE_COMMIT: ${{ inputs.submodule_commit }}
+        run: |
+          $repo = $env:SUBMODULE_REPO
+          $commit = $env:SUBMODULE_COMMIT
+
+          if ($repo -notmatch '^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$') {
+            throw "Invalid repository format. Use owner/repository."
+          }
+
+          if ($commit -notmatch '^[a-fA-F0-9]{40}$') {
+            throw "Please provide a full 40-character commit SHA."
+          }
+
+          $url = "https://github.com/$repo.git"
+
+          Push-Location assets
+          try {
+            git fetch --no-tags $url $commit
+
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to fetch the selected assets commit."
+            }
+
+            git checkout --detach FETCH_HEAD
+
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to checkout the selected assets commit."
+            }
+
+            git submodule update --init --recursive
+
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to update nested submodules."
+            }
+
+            Write-Host "Selected assets repository: $repo"
+            Write-Host "Selected assets commit:"
+            git log -1 --oneline
+          }
+          finally {
+            Pop-Location
+          }
+
+      # Install Haxe
+      - name: Setup Haxe
+        uses: krdlab/setup-haxe@v2
+        with:
+          haxe-version: 4.3.7
+
+      # Configure and verify Haxe environment
+      - name: Configure Haxe Environment
+        shell: pwsh
+        run: |
+          $haxeExe = (Get-Command haxe.exe).Source
+          $haxePath = Split-Path $haxeExe
+
+          Write-Host "Haxe executable: $haxeExe"
+          Write-Host "Haxe directory: $haxePath"
+
+          "HAXEPATH=$haxePath" >> $env:GITHUB_ENV
+
+          haxe -version
+          haxelib config
+
+      # Install HMM
+      - name: Install HMM
+        shell: pwsh
+        run: |
+          haxelib --global install hmm
+          haxelib --global run hmm setup
+
+      # Install project dependencies
+      - name: Install Haxelibs
+        shell: pwsh
+        run: |
+          hmm install
+
+      # Setup Visual Studio environment
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      # Compile hxcpp command-line tool
+      - name: Build hxcpp
+        shell: pwsh
+        run: |
+          $hxcppPath = ".haxelib/hxcpp/git/tools/hxcpp"
+
+          if (!(Test-Path "$hxcppPath/compile.hxml")) {
+            throw "hxcpp compile.hxml not found at $hxcppPath"
+          }
+
+          Push-Location $hxcppPath
+          try {
+            haxe compile.hxml
+          }
+          finally {
+            Pop-Location
+          }
+
+      # Rebuild Lime native libraries
+      - name: Rebuild Lime
+        shell: pwsh
+        run: |
+          haxelib run lime rebuild windows
+
+      # Setup Lime
+      - name: Setup Lime
+        shell: pwsh
+        run: |
+          haxelib run lime setup
+
+      # Compile Friday Night Funkin'
+      - name: Build Windows
+        shell: pwsh
+        run: |
+          haxelib run lime build windows -DGITHUB_BUILD
+
+      # Upload compiled game
+      - name: Upload Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: funkin-windows-64bit
+          path: export/release/windows/bin/
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 14
