@@ -1682,9 +1682,6 @@ class PlayState extends MusicBeatSubState
         persistentDraw = false;
         #end
 
-        #if FEATURE_MOBILE_ADVERTISEMENTS
-        if (AdMobUtil.PLAYING_COUNTER < AdMobUtil.MAX_BEFORE_AD) AdMobUtil.PLAYING_COUNTER++;
-        #end
 
         var deathPreTransitionDelay = currentStage?.getBoyfriend()?.getDeathPreTransitionDelay() ?? 0.0;
         if (deathPreTransitionDelay > 0)
@@ -4031,10 +4028,6 @@ class PlayState extends MusicBeatSubState
 
       if (scoreRank != null) Events.logEarnRank(scoreRank.toString());
     }
-    #end
-
-    #if FEATURE_MOBILE_ADVERTISEMENTS
-    if (AdMobUtil.PLAYING_COUNTER < AdMobUtil.MAX_BEFORE_AD) AdMobUtil.PLAYING_COUNTER++;
     #end
 
     if (PlayStatePlaylist.isStoryMode)
