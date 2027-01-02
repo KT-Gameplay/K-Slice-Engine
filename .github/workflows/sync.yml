@@ -1,4 +1,4 @@
-name: Force Update Submodule URL
+name: Force Update Submodule
 
 on:
   workflow_dispatch:
@@ -14,22 +14,22 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout main repository
         uses: actions/checkout@v4
 
-      - name: Sync submodule configuration
-        run: git submodule sync --recursive
-
-      - name: Remove old submodule checkout
+      - name: Configure submodule URL
         run: |
-          git submodule deinit -f -- assets
-          rm -rf .git/modules/assets
+          git submodule sync --recursive
+
+      - name: Clone new submodule repository
+        run: |
           rm -rf assets
+          git clone NEW_SUBMODULE_URL assets
 
-      - name: Reinitialize using new URL
+      - name: Update submodule reference
         run: |
-          git submodule update --init --recursive
+          git add assets
+          git commit -m "Update assets submodule reference" || true
 
-      - name: Verify new URL
-        run: |
-          git -C assets remote -v
+      - name: Push changes
+        run: git push
