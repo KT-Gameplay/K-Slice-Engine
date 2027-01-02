@@ -20,7 +20,7 @@ on:
         type: string
 
       submodule_commit:
-        description: "Assets commit SHA (Leave blank to use default)"
+        description: "Assets commit SHA"
         required: false
         default: ""
         type: string
@@ -90,6 +90,12 @@ jobs:
           haxelib --global install hmm
           if ($LASTEXITCODE -ne 0) { throw "HMM installation failed." }
 
+      - name: Setup HMM
+        shell: pwsh
+        run: |
+          haxelib --global run hmm setup
+          if ($LASTEXITCODE -ne 0) { throw "HMM setup failed." }
+
       - name: Install Haxelibs
         shell: pwsh
         run: |
@@ -100,6 +106,20 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+
+      - name: Initialize Lime
+        shell: pwsh
+        run: |
+          $lime = haxelib libpath lime
+          if ($LASTEXITCODE -ne 0) { throw "Cannot locate Lime." }
+
+          git -C "$lime" submodule init
+          git -C "$lime" submodule sync
+          git -C "$lime" submodule update --init --recursive
+
+          if ($LASTEXITCODE -ne 0) { throw "Lime submodule initialization failed." }
+
+          haxelib run lime rebuild tools
 
       - name: Build hxcpp
         shell: pwsh
@@ -113,11 +133,8 @@ jobs:
             Pop-Location
           }
 
-      - name: Rebuild Lime CFFI
-        run: haxelib run lime rebuild cpp
-
-      - name: Rebuild Lime
-        run: haxelib run lime rebuild windows
+      - name: Rebuild Lime Windows
+        run: haxelib run lime rebuild windows -64 -release -clean
 
       - name: Build Windows
         run: haxelib run lime build windows -DGITHUB_BUILD
@@ -177,8 +194,31 @@ jobs:
       - name: Install HMM
         run: haxelib --global install hmm
 
+      - name: Setup HMM
+        run: haxelib --global run hmm setup
+
       - name: Install Haxelibs
         run: haxelib --global run hmm install
+
+      - name: Install Linux Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgl1-mesa-dev \
+            libglu1-mesa-dev \
+            g++ \
+            g++-multilib \
+            gcc-multilib \
+            libasound2-dev \
+            libx11-dev \
+            libxext-dev \
+            libxi-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libpulse-dev \
+            libvlc-dev \
+            libvlccore-dev
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
@@ -193,6 +233,25 @@ jobs:
             "platforms;android-29" \
             "platforms;android-35"
 
+      - name: Initialize Lime
+        shell: bash
+        run: |
+          LIME_DIR="$(haxelib libpath lime)"
+
+          git -C "$LIME_DIR" submodule init
+          git -C "$LIME_DIR" submodule sync
+          git -C "$LIME_DIR" submodule update --init --recursive
+
+          haxelib run lime rebuild tools
+
+      - name: Build hxcpp
+        run: |
+          cd .haxelib/hxcpp/git/tools/hxcpp
+          haxe compile.hxml
+
+      - name: Rebuild Lime Linux
+        run: haxelib run lime rebuild linux -64 -release -clean
+
       - name: Configure Android
         shell: bash
         run: |
@@ -204,16 +263,8 @@ jobs:
           haxelib run lime config JAVA_HOME "$JAVA_HOME"
           haxelib run lime config ANDROID_SETUP true
 
-      - name: Build hxcpp
-        run: |
-          cd .haxelib/hxcpp/git/tools/hxcpp
-          haxe compile.hxml
-
-      - name: Rebuild Lime CFFI
-        run: haxelib run lime rebuild cpp
-
       - name: Rebuild Lime Android
-        run: haxelib run lime rebuild android
+        run: haxelib run lime rebuild android -clean
 
       - name: Build Android
         run: haxelib run lime build android -DGITHUB_BUILD
@@ -279,16 +330,42 @@ jobs:
       - name: Install HMM
         run: haxelib --global install hmm
 
+      - name: Setup HMM
+        run: haxelib --global run hmm setup
+
       - name: Install Haxelibs
         run: haxelib --global run hmm install
+
+      - name: Initialize Lime
+        shell: bash
+        run: |
+          LIME_DIR="$(haxelib libpath lime)"
+
+          git -C "$LIME_DIR" submodule init
+          git -C "$LIME_DIR" submodule sync
+          git -C "$LIME_DIR" submodule update --init --recursive
+
+          haxelib run lime rebuild tools
 
       - name: Build hxcpp
         run: |
           cd .haxelib/hxcpp/git/tools/hxcpp
           haxe compile.hxml
 
-      - name: Rebuild Lime CFFI
-        run: haxelib run lime rebuild cpp
+      - name: Rebuild Host Lime
+        shell: bash
+        run: |
+          if [ "$(uname -m)" = "arm64" ]; then
+            haxelib run lime rebuild mac -arm64 -release -clean
+          else
+            haxelib run lime rebuild mac -64 -release -clean
+          fi
+
+      - name: Rebuild Lime macOS x64
+        run: haxelib run lime rebuild mac -64 -release -clean
+
+      - name: Rebuild Lime macOS ARM64
+        run: haxelib run lime rebuild mac -arm64 -release -clean
 
       - name: Build macOS Universal
         shell: bash
@@ -360,16 +437,33 @@ jobs:
       - name: Install HMM
         run: haxelib --global install hmm
 
+      - name: Setup HMM
+        run: haxelib --global run hmm setup
+
       - name: Install Haxelibs
         run: haxelib --global run hmm install
+
+      - name: Initialize Lime
+        shell: bash
+        run: |
+          LIME_DIR="$(haxelib libpath lime)"
+
+          git -C "$LIME_DIR" submodule init
+          git -C "$LIME_DIR" submodule sync
+          git -C "$LIME_DIR" submodule update --init --recursive
+
+          haxelib run lime rebuild tools
 
       - name: Build hxcpp
         run: |
           cd .haxelib/hxcpp/git/tools/hxcpp
           haxe compile.hxml
 
-      - name: Rebuild Lime CFFI
-        run: haxelib run lime rebuild cpp
+      - name: Rebuild Host Lime
+        run: haxelib run lime rebuild mac -release -clean
+
+      - name: Rebuild Lime iOS
+        run: haxelib run lime rebuild ios -clean
 
       - name: Build iOS Simulator
         run: haxelib run lime build ios -simulator -DGITHUB_BUILD
