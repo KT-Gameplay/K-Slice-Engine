@@ -20,7 +20,7 @@ on:
         type: string
 
       submodule_commit:
-        description: "Assets commit SHA"
+        description: "Assets commit SHA (Leave blank to use default)"
         required: false
         default: ""
         type: string
@@ -113,6 +113,9 @@ jobs:
             Pop-Location
           }
 
+      - name: Rebuild Lime CFFI
+        run: haxelib run lime rebuild cpp
+
       - name: Rebuild Lime
         run: haxelib run lime rebuild windows
 
@@ -172,8 +175,7 @@ jobs:
           haxe-version: 4.3.7
 
       - name: Install HMM
-        run: |
-          haxelib --global install hmm
+        run: haxelib --global install hmm
 
       - name: Install Haxelibs
         run: haxelib --global run hmm install
@@ -194,9 +196,8 @@ jobs:
       - name: Configure Android
         shell: bash
         run: |
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.13113456" >> $GITHUB_ENV
-          echo "JAVA_HOME=$JAVA_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.13113456" >> "$GITHUB_ENV"
 
           haxelib run lime config ANDROID_SDK "$ANDROID_HOME"
           haxelib run lime config ANDROID_NDK_ROOT "$ANDROID_HOME/ndk/29.0.13113456"
@@ -208,7 +209,10 @@ jobs:
           cd .haxelib/hxcpp/git/tools/hxcpp
           haxe compile.hxml
 
-      - name: Rebuild Lime
+      - name: Rebuild Lime CFFI
+        run: haxelib run lime rebuild cpp
+
+      - name: Rebuild Lime Android
         run: haxelib run lime rebuild android
 
       - name: Build Android
@@ -273,8 +277,7 @@ jobs:
           haxe-version: 4.3.7
 
       - name: Install HMM
-        run: |
-          haxelib --global install hmm
+        run: haxelib --global install hmm
 
       - name: Install Haxelibs
         run: haxelib --global run hmm install
@@ -284,14 +287,12 @@ jobs:
           cd .haxelib/hxcpp/git/tools/hxcpp
           haxe compile.hxml
 
+      - name: Rebuild Lime CFFI
+        run: haxelib run lime rebuild cpp
+
       - name: Build macOS Universal
         shell: bash
         run: |
-          if [ ! -f art/macos-universal.sh ]; then
-            echo "Universal build script not found."
-            exit 1
-          fi
-
           chmod +x art/macos-universal.sh
           ./art/macos-universal.sh
 
@@ -300,9 +301,9 @@ jobs:
         run: |
           mkdir -p artifacts/macos
 
-          APP_PATH=$(find export -type d -name '*.app' -print -quit)
+          APP_PATH="export/release/macosUniversal/Funkin.app"
 
-          if [ -z "$APP_PATH" ]; then
+          if [ ! -d "$APP_PATH" ]; then
             echo "No macOS app bundle generated."
             exit 1
           fi
@@ -357,8 +358,7 @@ jobs:
           haxe-version: 4.3.7
 
       - name: Install HMM
-        run: |
-          haxelib --global install hmm
+        run: haxelib --global install hmm
 
       - name: Install Haxelibs
         run: haxelib --global run hmm install
@@ -367,6 +367,9 @@ jobs:
         run: |
           cd .haxelib/hxcpp/git/tools/hxcpp
           haxe compile.hxml
+
+      - name: Rebuild Lime CFFI
+        run: haxelib run lime rebuild cpp
 
       - name: Build iOS Simulator
         run: haxelib run lime build ios -simulator -DGITHUB_BUILD
