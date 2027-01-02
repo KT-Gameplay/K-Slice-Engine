@@ -303,12 +303,6 @@ class OptionsMenu extends Page<OptionsMenuPageName>
       }
     });
     #end
-    #if FEATURE_MOBILE_IAP
-    createItem('RESTORE PURCHASES', function()
-    {
-      InAppPurchasesUtil.restorePurchases();
-    });
-    #end
     createItem('OPEN MOD MENU', function()
     {
       funkin.ui.transition.Transition.switchState(() -> new funkin.ui.modmenu.ModMenuState(), {
@@ -316,40 +310,6 @@ class OptionsMenu extends Page<OptionsMenuPageName>
         transition: Throbber
       });
     });
-    #if FEATURE_NEWGROUNDS
-    if (NewgroundsClient.instance.isLoggedIn())
-    {
-      createItem('LOGOUT OF NG', function()
-      {
-        NewgroundsClient.instance.logout(function()
-        {
-          // Reset the options menu when logout succeeds.
-          // This means the login option will be displayed.
-          FlxG.resetState();
-        }, function()
-        {
-          FlxG.log.warn('Newgrounds logout failed!');
-        });
-      });
-    }
-    else
-    {
-      createItem('LOGIN TO NG', function()
-      {
-        NewgroundsClient.instance.login(function()
-        {
-          // Reset the options menu when login succeeds.
-          // This means the logout option will be displayed.
-          // NOTE: If the user presses login and opens the browser,
-          // then navigates the UI
-          FlxG.resetState();
-        }, function()
-        {
-          FlxG.log.warn('Newgrounds login failed!');
-        });
-      });
-    }
-    #end
 
     // Create an object for the camera to track.
     camFocusPoint = new FlxObject(0, 0, 140, 70);
