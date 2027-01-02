@@ -374,6 +374,30 @@ class PlayState extends MusicBeatSubState
    */
   public var cameraZoomRateOffset:Float = Constants.DEFAULT_ZOOM_OFFSET;
 
+  /**
+   * The lerp ratio for camera bops.
+   * @default `95.0%`
+   */
+  public var decayRate:Float = Constants.DEFAULT_DECAY_RATE;
+
+  /**
+   * The speed multiplier for camera lerp.
+   */
+  public var cameraLerpSpeed(get, set):Float;
+
+  function get_cameraLerpSpeed():Float
+  {
+	return cameraLerpSpeed;	
+  } 
+
+  function set_cameraLerpSpeed(value:Float):Float
+  {
+	FlxG.camera.followLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE * value;
+	  
+	return value;	
+  } 
+	
+
   #if MOD_COMPAT
   /**
    * Whether the game is currently in the countdown before the song resumes.
@@ -1562,8 +1586,7 @@ class PlayState extends MusicBeatSubState
     if (health > Constants.HEALTH_MAX) health = Constants.HEALTH_MAX;
     if (health < Constants.HEALTH_MIN) health = Constants.HEALTH_MIN;
 
-    var decayRate:Float = 0.95;
-    var dt:Float = elapsed * 60; //
+    var dt:Float = elapsed * 60;
 
     var isTransitionOverlay:Bool = subState is FlxTransition;
     if (subState == null || isTransitionOverlay)
@@ -2045,7 +2068,7 @@ class PlayState extends MusicBeatSubState
       if (iconP2 != null && iconP2.bopTween != null) iconP2.bopTween.active = true;
 
       // Resume camera follow
-      FlxG.camera.followLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE;
+      FlxG.camera.followLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE * cameraLerpSpeed;
 
       // Re-sync vocals.
       if (FlxG.sound.music != null && currentSong.songState.is(SongState.Playing) && !gameplayState.isCutscene()) resyncVocals();
