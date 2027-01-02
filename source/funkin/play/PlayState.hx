@@ -397,7 +397,7 @@ class PlayState extends MusicBeatSubState
 
   function get_cameraLerpSpeed():Float
   {
-	return cameraLerpSpeed;	
+	return 1;	
   } 
 
   function set_cameraLerpSpeed(value:Float):Float
