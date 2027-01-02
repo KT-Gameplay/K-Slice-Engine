@@ -2,9 +2,11 @@ name: Force Update Submodule
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.gitmodules'
+    inputs:
+      branch:
+        description: Branch to update
+        required: true
+        default: test
 
 permissions:
   contents: write
@@ -14,8 +16,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout main repository
+      - name: Checkout target branch
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+          fetch-depth: 0
 
       - name: Read new submodule URL
         id: submodule
@@ -23,13 +28,15 @@ jobs:
           URL=$(git config -f .gitmodules submodule.assets.url)
           echo "url=$URL" >> "$GITHUB_OUTPUT"
 
-      - name: Clone new repository
+      - name: Clone new submodule
         run: |
           rm -rf assets
           git clone "${{ steps.submodule.outputs.url }}" assets
 
       - name: Update submodule reference
         run: |
-          git add assets
-          git commit -m "Update assets submodule reference" || true
-          git push
+          git add .gitmodules assets
+          git diff --cached --quiet || git commit -m "Update assets submodule reference"
+
+      - name: Push target branch
+        run: git push origin HEAD:${{ inputs.branch }}
