@@ -3,5 +3,5 @@
 	url = https://github.com/KT-Gameplay/K-Slice.assets
 [submodule "art"]
 	path = art
-	url = https://github.com/FunkinCrew/Funkin.art
+	url = https://github.com/KT-Gameplay/Funkin.art
 	shallow = true
