@@ -1495,6 +1495,16 @@ typedef SaveDataOptions =
   var nvReflex:String;
 
   /**
+   * @default `true`
+   */
+  var shaders:Bool;
+
+  /**
+   * @default `false`
+   */
+  var lowQuality:Bool;
+
+  /**
    * The graphics API the game will request on startup.
    * @default `Auto`
    */
