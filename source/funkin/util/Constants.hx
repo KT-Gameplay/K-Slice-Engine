@@ -319,6 +319,11 @@ class Constants
   public static final DEFAULT_ZOOM_OFFSET:Int = 0;
 
   /**
+   * The default decay rate for camera bops.
+   */
+  public static final DEFAULT_DECAY_RATE = 0.95;
+
+  /**
    * The default rate for characters or props (in beats per dance).
    */
   public static final DEFAULT_PROP_RATE:Int = 1;
